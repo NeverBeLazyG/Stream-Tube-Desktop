@@ -200,6 +200,47 @@ object TtsAi {
         (if (conn.type == AiConnection.TYPE_OPENAI) openAi(conn, p) else gemini(conn, p)).trim().take(60)
     }
 
+    /**
+     * A chat turn: [system] is the frame (video text and rules), [turns] are (user|model, text) in order.
+     * Gemini gets a real systemInstruction; OpenAI-compatible services get a system message.
+     */
+    suspend fun chat(conn: AiConnection, system: String, turns: List<Pair<String, String>>, temperature: Double = 0.4): String = withContext(Dispatchers.IO) {
+        if (conn.apiKey.isBlank()) throw IOException("Kein API-Key. Bitte in Einstellungen → Vorlesen (OmniVoice) → KI-Verbindungen eintragen.")
+        if (conn.type == AiConnection.TYPE_OPENAI) {
+            val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", system))
+            turns.forEach { (r, t) -> msgs.put(JSONObject().put("role", if (r == "model") "assistant" else "user").put("content", t)) }
+            val base = conn.baseUrl.trim().trimEnd('/').ifBlank { "https://openrouter.ai/api/v1" }
+            val body = JSONObject().put("model", conn.model.trim()).put("messages", msgs).put("temperature", temperature)
+                .toString().toRequestBody("application/json".toMediaType())
+            val req = Request.Builder().url("$base/chat/completions").header("Authorization", "Bearer ${conn.apiKey.trim()}").post(body).build()
+            call(req).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+        } else {
+            val model = conn.model.trim().removePrefix("models/").ifBlank { "gemini-3.1-flash-lite" }
+            val contents = JSONArray()
+            turns.forEach { (r, t) ->
+                contents.put(JSONObject().put("role", if (r == "model") "model" else "user").put("parts", JSONArray().put(JSONObject().put("text", t))))
+            }
+            val body = JSONObject()
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+                .put("contents", contents)
+                .put("generationConfig", JSONObject().put("temperature", temperature))
+                .toString().toRequestBody("application/json".toMediaType())
+            val req = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                .header("x-goog-api-key", conn.apiKey.trim())
+                .post(body)
+                .build()
+            val parts = call(req).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+            buildString {
+                for (i in 0 until parts.length()) {
+                    val p = parts.optJSONObject(i) ?: continue
+                    if (p.optBoolean("thought", false)) continue
+                    append(p.optString("text"))
+                }
+            }
+        }
+    }
+
     private fun gemini(conn: AiConnection, prompt: String): String {
         val model = conn.model.trim().removePrefix("models/").ifBlank { "gemini-3.1-flash-lite" }
         val body = JSONObject()

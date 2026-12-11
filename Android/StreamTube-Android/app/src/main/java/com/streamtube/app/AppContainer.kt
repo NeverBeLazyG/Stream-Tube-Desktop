@@ -43,6 +43,8 @@ class AppContainer(val context: Context) {
     val ai = com.streamtube.app.data.ai.AiHelper(context, youtube, aiKeyStore(context))
     /** Reads comments aloud through the OmniVoice server. */
     val reader = com.streamtube.app.data.tts.CommentReader(context, scope)
+    /** The "Fragen" chat about the open video. */
+    val ask = com.streamtube.app.data.ai.VideoAsk(context, ai, scope)
 
     init {
         scope.launch {

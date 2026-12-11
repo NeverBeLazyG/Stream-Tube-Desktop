@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
@@ -114,7 +115,7 @@ import com.streamtube.app.ui.components.shimmer
 import com.streamtube.app.ui.theme.StreamTubeTheme
 import com.streamtube.app.util.Format
 
-enum class WatchPanel { Description, Comments, Chapters, Queue, LiveChat }
+enum class WatchPanel { Description, Comments, Chapters, Queue, LiveChat, Ask }
 
 /** Returns a handler for links in descriptions and comments. */
 @Composable
@@ -220,6 +221,7 @@ fun WatchDetails(
                     }
                 }
                 item { ActionPill(Icons.AutoMirrored.Outlined.Reply, "Share", mirrorIcon = true) { actions.share(v.title, v.url) } }
+                if (!v.isLive) item { ActionPill(Icons.Outlined.AutoAwesome, "Fragen") { onPanel(WatchPanel.Ask) } }
                 if (!v.isLive) item { ActionPill(Icons.Outlined.Download, "Download", onClick = onDownload) }
                 item { ActionPill(Icons.AutoMirrored.Filled.PlaylistAdd, "Save", onClick = onSave) }
                 item {
