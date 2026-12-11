@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowRight
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,6 +144,8 @@ fun PlayerControls(
     val appActions = com.streamtube.app.ui.LocalActions.current
     val container = com.streamtube.app.ui.LocalContainer.current
     val uiScope = rememberCoroutineScope()
+    var dubSheetOpen by remember { mutableStateOf(false) }
+    if (dubSheetOpen) LiveDubSheet(manager.liveDub, onDismiss = { dubSheetOpen = false })
     val settings = LocalSettings.current
     val progress by manager.progress.collectAsState()
     val context = LocalContext.current
@@ -444,6 +447,14 @@ fun PlayerControls(
                                     Icon(Icons.Rounded.ChevronRight, null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
                             }
+                        }
+                        val dubState by manager.liveDub.state.collectAsState()
+                        Box(Modifier.padding(end = 8.dp)) {
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape).background(if (dubState.active) Color(0xFF3EA6FF) else ControlBg)
+                                    .clickable { interaction++; dubSheetOpen = true },
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Rounded.Translate, "Live translation", tint = Color.White, modifier = Modifier.size(24.dp)) }
                         }
                         Box(Modifier.padding(end = 4.dp)) {
                             CircleButton(if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, "Fullscreen", 40.dp) { interaction++; onToggleFullscreen() }

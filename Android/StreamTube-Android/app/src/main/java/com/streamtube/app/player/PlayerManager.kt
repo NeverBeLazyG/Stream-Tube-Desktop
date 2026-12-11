@@ -111,7 +111,19 @@ class PlayerManager(
 ) {
     val trackSelector = DefaultTrackSelector(context)
 
-    val player: ExoPlayer = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+    /** Live translation of the video's sound (Gemini Live Translate); taps the audio sink. */
+    val liveDub = LiveDub(context, scope)
+
+    private val renderersFactory = object : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? =
+            androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(liveDub.tee))
+                .build()
+    }.setEnableDecoderFallback(true)
+
+    val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory)
         .setTrackSelector(trackSelector)
         .setLoadControl(
             DefaultLoadControl.Builder()
@@ -146,6 +158,7 @@ class PlayerManager(
     private var lastSavedAt = 0L
 
     init {
+        liveDub.attach(player)
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
