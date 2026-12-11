@@ -1,6 +1,7 @@
 package com.streamtube.app.ui.screens.comments
 
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Surface
 import androidx.compose.ui.focus.onFocusChanged
@@ -485,7 +486,11 @@ private fun Composer(
 
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().imePadding().animateContentSize()) {
         AnimatedVisibility(draft !is Draft.New || big, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // close on the left
+                IconButton(onClick = {
+                    aiJob?.cancel(); open = false; focusManager.clearFocus(); keyboard?.hide(); onCancel()
+                }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Cancel", Modifier.size(18.dp)) }
                 Text(
                     when (draft) {
                         is Draft.Reply -> "Replying to ${draft.to.author}"
@@ -507,12 +512,18 @@ private fun Composer(
                             Text(if (aiBusy) "Stop" else "AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         }
                     }
+                    // paste the clipboard into the field
+                    IconButton(enabled = !aiBusy, onClick = {
+                        val clip = runCatching {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
+                                ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                        }.getOrNull().orEmpty()
+                        if (clip.isEmpty()) actions.toast("Die Zwischenablage ist leer.")
+                        else onText((if (ownText.isBlank()) mention + clip else text.trimEnd() + " " + clip).take(10_000))
+                    }) { Icon(Icons.Outlined.ContentPaste, "Paste", tint = MaterialTheme.colorScheme.onSurface) }
                     IconButton(onClick = { keyboard?.hide(); settingsOpen = true }) { Icon(Icons.Outlined.Settings, "AI settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     SendButton(text, sending, aiBusy) { keyboard?.hide(); onSend() }
                 }
-                IconButton(onClick = {
-                    aiJob?.cancel(); open = false; focusManager.clearFocus(); keyboard?.hide(); onCancel()
-                }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Cancel", Modifier.size(18.dp)) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (big) 2.dp else 8.dp, bottom = 8.dp), verticalAlignment = if (big) Alignment.Top else Alignment.CenterVertically) {
