@@ -1,5 +1,13 @@
 package com.streamtube.app.ui.screens.comments
 
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Surface
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import com.streamtube.app.data.ai.AiCommand
+import com.streamtube.app.data.ai.AiTarget
+import com.streamtube.app.data.ai.AiText
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -197,6 +205,7 @@ fun CommentsSection(
             signedIn = state.signedIn, canComment = state.canComment || draft !is Draft.New, focus = focus,
             onCancel = { draft = Draft.New; text = "" },
             onSignIn = openSignIn,
+            videoId = ctrl.videoId,
             onSend = {
                 val body = text.trim()
                 if (body.isEmpty() || sending) return@Composer
@@ -420,30 +429,89 @@ private fun ReactButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 @Composable
 private fun Composer(
     draft: Draft, text: String, onText: (String) -> Unit, sending: Boolean, signedIn: Boolean, canComment: Boolean,
-    focus: FocusRequester, onCancel: () -> Unit, onSignIn: () -> Unit, onSend: () -> Unit,
+    focus: FocusRequester, onCancel: () -> Unit, onSignIn: () -> Unit, onSend: () -> Unit, videoId: String,
 ) {
     val c = LocalContainer.current
+    val actions = LocalActions.current
     val me by c.account.account.collectAsState(null)
+    val aiConfig by c.ai.config.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().imePadding()) {
-        AnimatedVisibility(draft !is Draft.New, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+    val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val writable = signedIn && canComment
+    // The field grows when you start a comment or a reply, and stays big until you send or cancel.
+    var open by remember { mutableStateOf(false) }
+    if (draft !is Draft.New && !open) open = true
+    LaunchedEffect(sending) { if (!sending && text.isEmpty() && draft is Draft.New) open = false }
+    val big = writable && open
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var commandsOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var aiError by remember { mutableStateOf<String?>(null) }
+    val (mention, ownText) = AiText.splitMention(text)
+
+    fun runAi(cmd: AiCommand) {
+        commandsOpen = false
+        val replyTo = (draft as? Draft.Reply)?.to?.text
+        aiJob = scope.launch {
+            aiBusy = true
+            try {
+                val out = c.ai.run(cmd, videoId, ownText, replyTo)
+                when {
+                    AiTarget.of(cmd.ziel) == AiTarget.Show -> result = cmd.name to out
+                    // the field text was the input: the answer takes its place
+                    ownText.isBlank() || AiText.textRequired(cmd.prompt) -> onText((mention + out).take(10_000))
+                    // the field text was not the input: keep it, add the answer below
+                    else -> onText((text.trimEnd() + "\n\n" + out).take(10_000))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                aiError = e.message?.takeIf { it.isNotBlank() } ?: describe(e)
+            } finally {
+                aiBusy = false
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding().imePadding().animateContentSize()) {
+        AnimatedVisibility(draft !is Draft.New || big, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when (draft) {
                         is Draft.Reply -> "Replying to ${draft.to.author}"
                         is Draft.Edit -> "Editing your comment"
-                        Draft.New -> ""
+                        Draft.New -> "New comment"
                     },
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Cancel", Modifier.size(18.dp)) }
+                if (big) {
+                    Surface(
+                        onClick = { if (aiBusy) aiJob?.cancel() else { keyboard?.hide(); commandsOpen = true } },
+                        shape = RoundedCornerShape(18.dp), color = Color(0xFFE8B000), contentColor = Color.Black,
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (aiBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.Black)
+                            else Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (aiBusy) "Stop" else "AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    IconButton(onClick = { keyboard?.hide(); settingsOpen = true }) { Icon(Icons.Outlined.Settings, "AI settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    SendButton(text, sending, aiBusy) { keyboard?.hide(); onSend() }
+                }
+                IconButton(onClick = {
+                    aiJob?.cancel(); open = false; focusManager.clearFocus(); keyboard?.hide(); onCancel()
+                }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Cancel", Modifier.size(18.dp)) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (big) 2.dp else 8.dp, bottom = 8.dp), verticalAlignment = if (big) Alignment.Top else Alignment.CenterVertically) {
             Avatar(me?.avatar, 28.dp)
             Spacer(Modifier.width(10.dp))
-            if (!signedIn || !canComment) {
+            if (!writable) {
                 Text(
                     if (!signedIn) "Sign in to add a comment" else "Connect your Google session in Account to comment",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -451,23 +519,39 @@ private fun Composer(
                 )
             } else {
                 Box(
-                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(StreamTubeTheme.extra.chip).padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(if (big) 14.dp else 20.dp)).background(StreamTubeTheme.extra.chip).padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     if (text.isEmpty()) Text(if (draft is Draft.Reply) "Add a reply…" else "Add a comment…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     BasicTextField(
                         text, { if (it.length <= 10_000) onText(it) },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 6,
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        minLines = if (big) 3 else 1, maxLines = if (big) 8 else 6,
+                        readOnly = aiBusy,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { if (it.isFocused) open = true },
                     )
                 }
-                Spacer(Modifier.width(4.dp))
-                IconButton(onClick = { keyboard?.hide(); onSend() }, enabled = text.isNotBlank() && !sending) {
-                    if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!big) {
+                    Spacer(Modifier.width(4.dp))
+                    SendButton(text, sending, aiBusy) { keyboard?.hide(); onSend() }
                 }
             }
         }
+    }
+
+    if (commandsOpen) AiCommandSheet(aiConfig.befehle, ::runAi, onSettings = { commandsOpen = false; settingsOpen = true }, onDismiss = { commandsOpen = false })
+    if (settingsOpen) AiSettingsDialog(onDismiss = { settingsOpen = false })
+    aiError?.let { msg -> AiResultDialog("AI Helper: Fehler", msg, onInsert = null, onDismiss = { aiError = null }) }
+    result?.let { (title, body) ->
+        AiResultDialog(title, body, onInsert = { onText((mention + body).take(10_000)); result = null }, onDismiss = { result = null })
+    }
+}
+
+@Composable
+private fun SendButton(text: String, sending: Boolean, aiBusy: Boolean, onSend: () -> Unit) {
+    IconButton(onClick = onSend, enabled = text.isNotBlank() && !sending && !aiBusy) {
+        if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        else Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
