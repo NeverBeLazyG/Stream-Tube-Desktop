@@ -438,7 +438,14 @@ private fun Composer(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val writable = signedIn && canComment
+    // the AI text also goes to the clipboard
+    fun toClipboard(t: String) {
+        runCatching {
+            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("AI Helper", t))
+        }
+    }
     // The field grows when you start a comment or a reply, and stays big until you send or cancel.
     var open by remember { mutableStateOf(false) }
     if (draft !is Draft.New && !open) open = true
@@ -462,9 +469,9 @@ private fun Composer(
                 when {
                     AiTarget.of(cmd.ziel) == AiTarget.Show -> result = cmd.name to out
                     // the field text was the input: the answer takes its place
-                    ownText.isBlank() || AiText.textRequired(cmd.prompt) -> onText((mention + out).take(10_000))
+                    ownText.isBlank() || AiText.textRequired(cmd.prompt) -> { onText((mention + out).take(10_000)); toClipboard(out) }
                     // the field text was not the input: keep it, add the answer below
-                    else -> onText((text.trimEnd() + "\n\n" + out).take(10_000))
+                    else -> { onText((text.trimEnd() + "\n\n" + out).take(10_000)); toClipboard(out) }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -543,7 +550,7 @@ private fun Composer(
     if (settingsOpen) AiSettingsDialog(onDismiss = { settingsOpen = false })
     aiError?.let { msg -> AiResultDialog("AI Helper: Fehler", msg, onInsert = null, onDismiss = { aiError = null }) }
     result?.let { (title, body) ->
-        AiResultDialog(title, body, onInsert = { onText((mention + body).take(10_000)); result = null }, onDismiss = { result = null })
+        AiResultDialog(title, body, onInsert = { onText((mention + body).take(10_000)); toClipboard(body); result = null }, onDismiss = { result = null })
     }
 }
 
