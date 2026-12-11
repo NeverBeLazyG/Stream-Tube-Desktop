@@ -57,7 +57,7 @@ import com.streamtube.app.player.PlayerState
 import com.streamtube.app.util.Format
 import com.streamtube.app.util.speed
 
-private enum class Page { Main, Quality, Speed, Captions, Audio, Sleep }
+private enum class Page { Main, Quality, Speed, Captions, Audio }
 
 /** The player's gear menu: quality, speed, captions, audio track, loop, sleep timer... */
 @Composable
@@ -104,11 +104,6 @@ fun PlayerSettingsSheet(
                         ToggleRow(Icons.Outlined.Loop, "Loop video", state.loop, isLandscape) { manager.setLoop(it) }
                         if (state.current?.isLive != true) ToggleRow(Icons.Outlined.Headphones, "Audio only", state.audioOnly, isLandscape) { manager.setAudioOnly(it); onDismiss() }
                         ToggleRow(Icons.Outlined.AspectRatio, "Zoom to fill", zoom, isLandscape) { onZoom(it) }
-                        MenuRow(Icons.Outlined.Bedtime, "Sleep timer", when {
-                            state.sleepAtEnd -> "End of video"
-                            state.sleepAt > 0 -> "${((state.sleepAt - System.currentTimeMillis()) / 60_000 + 1)} min left"
-                            else -> "Off"
-                        }, isLandscape) { page = Page.Sleep }
                         ToggleRow(Icons.Outlined.Info, "Stats for nerds", showStats, isLandscape) { onStats(it); onDismiss() }
                     }
                     Page.Quality -> {
@@ -140,16 +135,41 @@ fun PlayerSettingsSheet(
                         Header("Audio track", isLandscape) { page = Page.Main }
                         state.audioTracks.forEach { a -> Choice(a.label, null, state.selectedAudio == a.id, isLandscape) { manager.selectAudio(a.id); onDismiss() } }
                     }
-                    Page.Sleep -> {
-                        Header("Sleep timer", isLandscape) { page = Page.Main }
-                        Choice("Off", null, state.sleepAt == 0L && !state.sleepAtEnd, isLandscape) { manager.setSleepTimer(0); onDismiss() }
-                        listOf(10, 15, 20, 30, 45, 60).forEach { m -> Choice("$m minutes", null, false, isLandscape) { manager.setSleepTimer(m); onDismiss() } }
-                        Choice("End of video", null, state.sleepAtEnd, isLandscape) { manager.setSleepTimer(-1); onDismiss() }
-                    }
                 }
             }
         }
     }
+}
+
+/** The sleep timer, opened from the moon button in the player's top-right pill. */
+@Composable
+fun SleepTimerSheet(manager: PlayerManager, state: PlayerState, onDismiss: () -> Unit) {
+    val cfg = LocalConfiguration.current
+    val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetMaxWidth = if (isLandscape) 340.dp else BottomSheetDefaults.SheetMaxWidth,
+        dragHandle = if (isLandscape) null else { { BottomSheetDefaults.DragHandle() } },
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = if (isLandscape) 220.dp else 560.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = if (isLandscape) 6.dp else 12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = if (isLandscape) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Bedtime, null)
+                Spacer(Modifier.width(20.dp))
+                Text("Sleep timer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(sleepLabel(state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Choice("Off", null, state.sleepAt == 0L && !state.sleepAtEnd, isLandscape) { manager.setSleepTimer(0); onDismiss() }
+            listOf(10, 15, 20, 30, 45, 60, 90, 120).forEach { m -> Choice("$m minutes", null, false, isLandscape) { manager.setSleepTimer(m); onDismiss() } }
+            Choice("End of video", null, state.sleepAtEnd, isLandscape) { manager.setSleepTimer(-1); onDismiss() }
+        }
+    }
+}
+
+fun sleepLabel(state: PlayerState): String = when {
+    state.sleepAtEnd -> "End of video"
+    state.sleepAt > 0 -> "${((state.sleepAt - System.currentTimeMillis()) / 60_000 + 1)} min left"
+    else -> "Off"
 }
 
 @Composable

@@ -42,7 +42,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -146,6 +148,8 @@ fun PlayerControls(
     val uiScope = rememberCoroutineScope()
     var dubSheetOpen by remember { mutableStateOf(false) }
     if (dubSheetOpen) LiveDubSheet(manager.liveDub, onDismiss = { dubSheetOpen = false })
+    var sleepSheetOpen by remember { mutableStateOf(false) }
+    if (sleepSheetOpen) SleepTimerSheet(manager, state, onDismiss = { sleepSheetOpen = false })
     val settings = LocalSettings.current
     val progress by manager.progress.collectAsState()
     val context = LocalContext.current
@@ -357,6 +361,13 @@ fun PlayerControls(
                         Modifier.padding(end = 6.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(ControlBg).padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                    val sleeping = state.sleepAt > 0 || state.sleepAtEnd
+                    IconButton(onClick = { interaction++; sleepSheetOpen = true }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            if (sleeping) Icons.Filled.Bedtime else Icons.Outlined.Bedtime, "Sleep timer",
+                            tint = if (sleeping) Color(0xFF64B5F6) else Color.White, modifier = Modifier.size(22.dp),
+                        )
+                    }
                     if (state.current?.isLive != true) {
                         androidx.compose.material3.Switch(
                             checked = settings.autoplayNext,
