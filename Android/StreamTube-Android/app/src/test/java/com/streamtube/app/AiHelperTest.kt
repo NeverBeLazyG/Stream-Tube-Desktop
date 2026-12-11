@@ -65,4 +65,19 @@ class AiHelperTest {
         assertTrue(list[0].id != list[1].id)
         assertEquals(AiTarget.Auto.id, list[1].ziel)
     }
+
+    @Test
+    fun originalTrackAndJson3() {
+        val en = AiText.Track("u-en", "en", false)
+        val deAsr = AiText.Track("u-de-asr", "de", true)
+        val de = AiText.Track("u-de", "de", false)
+        val ar = AiText.Track("u-ar", "ar", false)
+        // no dubbing: the automatic track tells the language, written captions win
+        assertEquals(de, AiText.pickTrack(listOf(ar, en, deAsr, de), emptyList(), null))
+        // dubbed video: the ".4" audio track is the original
+        val audio = listOf(AiText.AudioTrack("de-DE.10", 2), AiText.AudioTrack("en-US.4", 0))
+        assertEquals(en, AiText.pickTrack(listOf(ar, en, de), audio, 0))
+        val j = """{"events":[{"segs":[{"utf8":"Hello"},{"utf8":" there"}]},{"tStartMs":5},{"segs":[{"utf8":"\n world "}]}]}"""
+        assertEquals("Hello there world", AiText.json3ToText(j))
+    }
 }

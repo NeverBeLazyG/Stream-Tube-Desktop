@@ -449,6 +449,7 @@ private fun Composer(
     var commandsOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var aiError by remember { mutableStateOf<String?>(null) }
     val (mention, ownText) = AiText.splitMention(text)
 
     fun runAi(cmd: AiCommand) {
@@ -468,7 +469,7 @@ private fun Composer(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                actions.toast(e.message?.takeIf { it.isNotBlank() } ?: describe(e))
+                aiError = e.message?.takeIf { it.isNotBlank() } ?: describe(e)
             } finally {
                 aiBusy = false
             }
@@ -487,12 +488,27 @@ private fun Composer(
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (big) {
+                    Surface(
+                        onClick = { if (aiBusy) aiJob?.cancel() else { keyboard?.hide(); commandsOpen = true } },
+                        shape = RoundedCornerShape(18.dp), color = Color(0xFFE8B000), contentColor = Color.Black,
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (aiBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.Black)
+                            else Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (aiBusy) "Stop" else "AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    IconButton(onClick = { keyboard?.hide(); settingsOpen = true }) { Icon(Icons.Outlined.Settings, "AI settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    SendButton(text, sending, aiBusy) { keyboard?.hide(); onSend() }
+                }
                 IconButton(onClick = {
                     aiJob?.cancel(); open = false; focusManager.clearFocus(); keyboard?.hide(); onCancel()
-                }, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Cancel", Modifier.size(18.dp)) }
+                }, modifier = Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, "Cancel", Modifier.size(18.dp)) }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (big) 0.dp else 8.dp), verticalAlignment = if (big) Alignment.Top else Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (big) 2.dp else 8.dp, bottom = 8.dp), verticalAlignment = if (big) Alignment.Top else Alignment.CenterVertically) {
             Avatar(me?.avatar, 28.dp)
             Spacer(Modifier.width(10.dp))
             if (!writable) {
@@ -510,7 +526,7 @@ private fun Composer(
                         text, { if (it.length <= 10_000) onText(it) },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        minLines = if (big) 5 else 1, maxLines = if (big) 12 else 6,
+                        minLines = if (big) 3 else 1, maxLines = if (big) 8 else 6,
                         readOnly = aiBusy,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { if (it.isFocused) open = true },
                     )
@@ -521,29 +537,11 @@ private fun Composer(
                 }
             }
         }
-        if (big) {
-            Row(Modifier.fillMaxWidth().padding(start = 46.dp, end = 12.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    onClick = { if (aiBusy) aiJob?.cancel() else commandsOpen = true },
-                    shape = RoundedCornerShape(18.dp), color = Color(0xFFE8B000), contentColor = Color.Black,
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (aiBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.Black)
-                        else Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (aiBusy) "Stop" else "AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Spacer(Modifier.width(4.dp))
-                IconButton(onClick = { settingsOpen = true }) { Icon(Icons.Outlined.Settings, "AI settings", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Spacer(Modifier.weight(1f))
-                SendButton(text, sending, aiBusy) { keyboard?.hide(); onSend() }
-            }
-        }
     }
 
     if (commandsOpen) AiCommandSheet(aiConfig.befehle, ::runAi, onSettings = { commandsOpen = false; settingsOpen = true }, onDismiss = { commandsOpen = false })
     if (settingsOpen) AiSettingsDialog(onDismiss = { settingsOpen = false })
+    aiError?.let { msg -> AiResultDialog("AI Helper: Fehler", msg, onInsert = null, onDismiss = { aiError = null }) }
     result?.let { (title, body) ->
         AiResultDialog(title, body, onInsert = { onText((mention + body).take(10_000)); result = null }, onDismiss = { result = null })
     }
