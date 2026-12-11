@@ -421,7 +421,8 @@ class AiHelper(context: Context, private val youtube: YouTubeRepository, private
         // a channel that uploaded only the title as "subtitles": take the automatic track instead
         if (!track.asr) {
             val seconds = ((data["videoDetails"] as? JsonObject)?.get("lengthSeconds") as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0
-            val thin = text.length < (if (seconds > 0) seconds * 3 else 500)
+            val minChars = if (seconds > 0) seconds * 3 else 500
+            val thin = text.length < minChars
             val lang = track.language.substringBefore('-').lowercase()
             val asr = if (thin) tracks.firstOrNull { it.asr && it.language.lowercase().startsWith(lang) } else null
             if (asr != null) trackText(asr)?.takeIf { it.length > text.length }?.let { text = it; used = asr }
