@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Info
@@ -131,6 +132,7 @@ private fun settingsCategories(context: Context) = listOf(
     SettingsCategory("sponsorblock", context.getString(R.string.settings_category_sponsorblock), context.getString(R.string.settings_category_sponsorblock_summary), Icons.Outlined.Block),
     SettingsCategory("ryd", context.getString(R.string.settings_category_ryd), context.getString(R.string.settings_category_ryd_summary), Icons.Outlined.ThumbDown),
     SettingsCategory("dearrow", context.getString(R.string.settings_category_dearrow), context.getString(R.string.settings_category_dearrow_summary), Icons.Outlined.Title),
+    SettingsCategory("tts", "Vorlesen (OmniVoice)", "Kommentare vorlesen: Server, Stimmen, KI-Verbindungen", Icons.Outlined.RecordVoiceOver),
     SettingsCategory("downloads", context.getString(R.string.settings_category_downloads), context.getString(R.string.settings_category_downloads_summary), Icons.Outlined.Download),
     SettingsCategory("privacy", context.getString(R.string.settings_category_privacy), context.getString(R.string.settings_category_privacy_summary), Icons.Outlined.PrivacyTip),
     SettingsCategory("backup", context.getString(R.string.settings_category_backup), context.getString(R.string.settings_category_backup_summary), Icons.Outlined.FileUpload),
@@ -190,6 +192,7 @@ fun categoryItems(key: String, s: AppSettings, env: SettingsEnv): List<PrefItem>
     "sponsorblock" -> sponsorBlockItems(s, env)
     "ryd" -> rydItems(s, env)
     "dearrow" -> deArrowItems(s, env)
+    "tts" -> listOf(PrefItem.Custom("Vorlesen", "omnivoice tts server stimme voice gemini ki api key vorlesen", { TtsSettingsPanel() }))
     "downloads" -> downloadItems(s, env)
     "privacy" -> privacyItems(s, env)
     "backup" -> backupItems(env)

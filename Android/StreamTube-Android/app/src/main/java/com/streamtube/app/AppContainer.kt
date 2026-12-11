@@ -41,6 +41,8 @@ class AppContainer(val context: Context) {
     /** Set when a notification opens a video at a comment (see PlayerSheet). */
     val commentJump = kotlinx.coroutines.flow.MutableStateFlow<com.streamtube.app.data.innertube.CommentJump?>(null)
     val ai = com.streamtube.app.data.ai.AiHelper(context, youtube, aiKeyStore(context))
+    /** Reads comments aloud through the OmniVoice server. */
+    val reader = com.streamtube.app.data.tts.CommentReader(context, scope)
 
     init {
         scope.launch {

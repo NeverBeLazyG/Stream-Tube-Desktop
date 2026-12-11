@@ -23,6 +23,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,6 +143,9 @@ fun CommentsSection(
     val state by ctrl.state.collectAsState()
     val replies by ctrl.replies.collectAsState()
     val actions = LocalActions.current
+    val reader = LocalContainer.current.reader
+    // Stop reading when the comments close.
+    androidx.compose.runtime.DisposableEffect(reader) { onDispose { reader.stop() } }
     val scope = rememberCoroutineScope()
     var draft by remember(ctrl) { mutableStateOf<Draft>(Draft.New) }
     var text by rememberSaveable(ctrl.videoId) { mutableStateOf("") }
@@ -397,6 +403,7 @@ private fun CommentRow(c: WebComment, row: CommentRowActions, small: Boolean = f
                 }
                 Spacer(Modifier.width(4.dp))
                 ReactButton(Icons.Outlined.ChatBubbleOutline, "Reply", false) { row.onReply(c) }
+                SpeakButton(c)
             }
         }
         Box {
@@ -415,6 +422,30 @@ private fun CommentRow(c: WebComment, row: CommentRowActions, small: Boolean = f
                     DropdownMenuItem({ Text("Edit or delete after refreshing", color = MaterialTheme.colorScheme.onSurfaceVariant) }, enabled = false, onClick = {})
                 }
             }
+        }
+    }
+}
+
+/** Reads the comment aloud through the OmniVoice server. Tap again = stop. Long press = in German (AI). */
+@Composable
+private fun SpeakButton(c: WebComment) {
+    val container = LocalContainer.current
+    val actions = LocalActions.current
+    val st by container.reader.state.collectAsState()
+    val reading = st.id == c.id
+    Box(
+        Modifier.size(36.dp).clip(CircleShape).combinedClickable(
+            onClickLabel = "Vorlesen",
+            onLongClickLabel = "Auf Deutsch vorlesen",
+            onClick = { container.reader.toggle(c.id, c.text, translate = false) { actions.toast(it) } },
+            onLongClick = { container.reader.toggle(c.id, c.text, translate = true) { actions.toast(it) } },
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            reading && st.loading -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            reading -> Icon(Icons.Filled.Stop, "Vorlesen stoppen", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            else -> Icon(Icons.AutoMirrored.Outlined.VolumeUp, "Vorlesen", Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
