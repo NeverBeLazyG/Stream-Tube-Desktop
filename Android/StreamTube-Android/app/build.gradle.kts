@@ -19,7 +19,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.streamtube.app"
+        applicationId = "com.streamtube.app.fork"
         minSdk = 26
         targetSdk = 36
         versionCode = 6
