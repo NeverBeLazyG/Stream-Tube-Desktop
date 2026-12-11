@@ -52,13 +52,15 @@ class CommentsController(
     private val scope: CoroutineScope,
     private val c: AppContainer,
     val videoId: String,
-    /** From a notification: the comments start with the highlighted comment. */
-    private val highlightParams: String? = null,
+    /** From a notification: the comments start with this comment (or reply), highlighted. */
+    private val highlightId: String? = null,
 ) {
     private val _state = MutableStateFlow(CommentsUi(signedIn = c.account.signedIn))
     val state: StateFlow<CommentsUi> = _state.asStateFlow()
     private val _replies = MutableStateFlow<Map<String, RepliesUi>>(emptyMap())
     val replies: StateFlow<Map<String, RepliesUi>> = _replies.asStateFlow()
+
+    fun highlights(commentId: String) = highlightId == commentId
 
     private var createParams: String? = null
     private var sortTop: String? = null
@@ -79,11 +81,11 @@ class CommentsController(
         job = scope.launch {
             try {
                 val auth = c.account.commentAuth()
-                val entry = signedInOrNot(auth) { a -> YouTubeWeb.commentsEntry(videoId, a, highlightParams) }
+                val entry = signedInOrNot(auth) { a -> YouTubeWeb.commentsEntry(videoId, a) }
                 sortTop = entry.sortTop ?: sortTop
                 sortNew = entry.sortNew ?: sortNew
                 val newest = _state.value.sort == CommentSort.Newest && sortNew != null
-                val token = if (newest) sortNew else entry.token
+                val token = if (newest) sortNew else (highlightId?.takeIf { entry.token != null }?.let { YouTubeWeb.highlightToken(videoId, it) } ?: entry.token)
                 listOrder = if (newest) CommentSort.Newest else CommentSort.Top
                 if (token == null) {
                     _state.update { it.copy(loading = false, loaded = true, disabled = true, items = emptyList(), endReached = true) }

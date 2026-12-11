@@ -180,8 +180,27 @@ object YouTubeWeb {
     }
 
     /** Where a video's comments start, and the Top / Newest sort tokens. */
-    suspend fun commentsEntry(videoId: String, auth: InnerTubeAuth? = null, params: String? = null): CommentsEntry {
-        val r = InnerTube.call("next", auth = auth) { put("videoId", videoId); if (params != null) put("params", params) }
+    /**
+     * The token youtube.com builds for /watch?v=…&lc=…: the comment section starts with that
+     * comment (a reply shows inside its thread), marked as highlighted.
+     */
+    fun highlightToken(videoId: String, commentId: String): String {
+        fun ByteArrayOutputStream.varint(value: Long) {
+            var v = value
+            while (true) { val b = (v and 0x7f).toInt(); v = v ushr 7; if (v == 0L) { write(b); return }; write(b or 0x80) }
+        }
+        fun ByteArrayOutputStream.bytes(field: Int, data: ByteArray) { varint(((field shl 3) or 2).toLong()); varint(data.size.toLong()); write(data) }
+        fun ByteArrayOutputStream.num(field: Int, v: Long) { varint((field shl 3).toLong()); varint(v) }
+        fun msg(f: ByteArrayOutputStream.() -> Unit) = ByteArrayOutputStream().apply(f).toByteArray()
+        val vid = videoId.toByteArray()
+        val inner = msg { bytes(4, vid); num(6, 0); num(15, 2); bytes(16, commentId.toByteArray()) }
+        val section = msg { bytes(4, inner); bytes(8, "comments-section".toByteArray()) }
+        val token = msg { bytes(2, msg { bytes(2, vid) }); num(3, 6); bytes(6, section) }
+        return Base64.encodeToString(token, Base64.URL_SAFE or Base64.NO_WRAP).replace("=", "%3D")
+    }
+
+    suspend fun commentsEntry(videoId: String, auth: InnerTubeAuth? = null): CommentsEntry {
+        val r = InnerTube.call("next", auth = auth) { put("videoId", videoId) }
         val section = J.findAll(r["contents"], "itemSectionRenderer").firstOrNull { J.str(it["sectionIdentifier"]) == "comment-item-section" }
         val token = Items.continuationToken(J.at(section, "/contents/0/continuationItemRenderer"))
         val menu = J.arr(J.find(r["engagementPanels"], "sortFilterSubMenuRenderer")["subMenuItems"])

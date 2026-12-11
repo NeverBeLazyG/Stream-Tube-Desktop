@@ -5,8 +5,11 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** The bell: parsing the notification menu answer. */
+@RunWith(RobolectricTestRunner::class)
 class NotificationsTest {
     @Test
     fun parsesInboxItemsAndContinuation() {
@@ -31,5 +34,16 @@ class NotificationsTest {
         assertEquals("/watch?v=abc&lc=XYZ", n.url)
         assertFalse(n.read)
         assertEquals("NEXT", page.next)
+    }
+
+    @Test
+    fun highlightTokenMatchesYouTube() {
+        // youtube.com's own token for /watch?v=dQw4w9WgXcQ&lc=Ugzemy2nvw_7EyaIWj54AaABAg
+        assertEquals(
+            "Eg0SC2RRdzR3OVdnWGNRGAYyQiIuIgtkUXc0dzlXZ1hjUTAAeAKCARpVZ3plbXkybnZ3XzdFeWFJV2o1NEFhQUJBZ0IQY29tbWVudHMtc2VjdGlvbg%3D%3D",
+            com.streamtube.app.data.innertube.YouTubeWeb.highlightToken("dQw4w9WgXcQ", "Ugzemy2nvw_7EyaIWj54AaABAg"),
+        )
+        assertEquals("Ugx.Abc_1", com.streamtube.app.data.innertube.commentIdOf("/watch?v=abc&lc=Ugx.Abc_1&pp=x"))
+        assertEquals(null, com.streamtube.app.data.innertube.commentIdOf("/watch?v=abc"))
     }
 }

@@ -181,6 +181,8 @@ fun PlayerSheet(
         val j = jump ?: return@LaunchedEffect
         if (j.videoId != current.id) return@LaunchedEffect
         kotlinx.coroutines.delay(700)
+        // also when the video was already playing (its comments were read without the highlight)
+        j.commentId?.let { id -> if (vm.comments.value?.let { ctl -> ctl.videoId != j.videoId || !ctl.highlights(id) } != false) vm.showComment(j.videoId, id) }
         sheet.panel = WatchPanel.Comments
         c.commentJump.value = null
     }

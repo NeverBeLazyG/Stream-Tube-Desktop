@@ -19,8 +19,12 @@ data class YtNotification(
     val params: String? = null,
 )
 
-/** A notification was opened: play [videoId] and open its comments at the highlighted one. */
-data class CommentJump(val videoId: String, val params: String?)
+/** A notification was opened: play [videoId] and open its comments with [commentId] on top. */
+data class CommentJump(val videoId: String, val commentId: String?)
+
+/** The lc= parameter of a notification's link: the comment or reply it is about. */
+fun commentIdOf(url: String?): String? =
+    url?.let { Regex("[?&]lc=([^&#]+)").find(it)?.groupValues?.get(1) }?.let { java.net.URLDecoder.decode(it, "UTF-8") }
 
 data class NotificationPage(val items: List<YtNotification>, val next: String?)
 

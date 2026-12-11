@@ -141,7 +141,7 @@ private fun NotificationsDialog(onDismiss: () -> Unit) {
                                 onDismiss()
                                 val vid = n.videoId
                                 if (vid != null) {
-                                    c.commentJump.value = com.streamtube.app.data.innertube.CommentJump(vid, n.params)
+                                    c.commentJump.value = com.streamtube.app.data.innertube.CommentJump(vid, com.streamtube.app.data.innertube.commentIdOf(n.url))
                                     actions.playVideo(com.streamtube.app.data.model.VideoItem(vid, ""))
                                     return@NotificationRow
                                 }
