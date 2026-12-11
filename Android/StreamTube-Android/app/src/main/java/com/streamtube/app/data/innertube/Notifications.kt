@@ -17,6 +17,10 @@ data class YtNotification(
     val videoId: String? = null,
     /** The watch endpoint's params: with them the comments start with the highlighted comment. */
     val params: String? = null,
+    /** The comment or reply the notification is about (lc=), when found. */
+    val commentId: String? = null,
+    /** The renderer as YouTube sent it (long-press copies it, for fixing the parser). */
+    val raw: String = "",
 )
 
 /** A notification was opened: play [videoId] and open its comments with [commentId] on top. */
@@ -49,6 +53,18 @@ object YouTubeNotifications {
         val items = J.findAll(r, "notificationRenderer").mapNotNull { n ->
             val text = J.optText(n["shortMessage"]) ?: return@mapNotNull null
             val nav = n["navigationEndpoint"]
+            // YouTube puts the target in different places per kind; search the whole entry
+            val all = n.toString()
+            val urls = J.findAll(n, "url").mapNotNull { J.str(it) }
+            val watchUrl = urls.firstOrNull { it.contains("watch?v=") || it.contains("/shorts/") }
+            val vid = J.s(nav, "/watchEndpoint/videoId")
+                ?: J.str(J.find(nav, "videoId"))
+                ?: watchUrl?.let { Regex("(?:v=|/shorts/)([\\w-]{11})").find(it)?.groupValues?.get(1) }
+                ?: J.str(J.find(n, "videoId"))
+                ?: Regex("watch\\?v=([\\w-]{11})").find(all)?.groupValues?.get(1)
+            val lc = commentIdOf(watchUrl)
+                ?: J.str(J.find(n, "linkedCommentId")) ?: J.str(J.find(n, "highlightedCommentId"))
+                ?: Regex("[?&](?:amp;)?lc=([\\w.\\-]+)").find(all)?.groupValues?.get(1)
             YtNotification(
                 id = J.str(n["notificationId"]) ?: text.hashCode().toString(),
                 text = text,
@@ -56,10 +72,12 @@ object YouTubeNotifications {
                 avatar = J.bestThumb(n["thumbnail"]),
                 thumbnail = J.bestThumb(n["videoThumbnail"]),
                 read = J.bool(n["read"]) ?: false,
-                url = J.s(nav, "/commandMetadata/webCommandMetadata/url")
-                    ?: J.s(nav, "/watchEndpoint/videoId")?.let { "/watch?v=$it" },
-                videoId = J.s(nav, "/watchEndpoint/videoId"),
+                url = watchUrl ?: J.s(nav, "/commandMetadata/webCommandMetadata/url")
+                    ?: vid?.let { "/watch?v=$it" },
+                videoId = vid,
                 params = J.s(nav, "/watchEndpoint/params"),
+                commentId = lc,
+                raw = all,
             )
         }.distinctBy { it.id }
         val cont = J.findAll(r, "continuationItemRenderer").firstNotNullOfOrNull {

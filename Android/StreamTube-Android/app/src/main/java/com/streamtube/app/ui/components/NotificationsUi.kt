@@ -2,6 +2,7 @@ package com.streamtube.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -91,6 +92,7 @@ private fun NotificationsDialog(onDismiss: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     fun loadFirst() {
         val auth = c.account.webAuth() ?: run { error = "Verbinde deine Google-Sitzung unter „Konto“."; loading = false; return }
@@ -137,11 +139,20 @@ private fun NotificationsDialog(onDismiss: () -> Unit) {
                     }
                     else -> LazyColumn(state = listState) {
                         items(items, key = { it.id }) { n ->
-                            NotificationRow(n) {
-                                onDismiss()
+                            NotificationRow(n, onLongClick = {
+                                // for fixing the parser: the entry as YouTube sent it
+                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("notification", n.raw))
+                                actions.toast("Rohdaten in die Zwischenablage kopiert")
+                            }) {
                                 val vid = n.videoId
+                                if (vid == null && n.url == null) {
+                                    actions.toast("Kein Video zu dieser Benachrichtigung gefunden. Lange drücken kopiert die Daten.")
+                                    return@NotificationRow
+                                }
+                                onDismiss()
                                 if (vid != null) {
-                                    c.commentJump.value = com.streamtube.app.data.innertube.CommentJump(vid, com.streamtube.app.data.innertube.commentIdOf(n.url))
+                                    c.commentJump.value = com.streamtube.app.data.innertube.CommentJump(vid, n.commentId)
                                     actions.playVideo(com.streamtube.app.data.model.VideoItem(vid, ""))
                                     return@NotificationRow
                                 }
@@ -159,8 +170,8 @@ private fun NotificationsDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun NotificationRow(n: YtNotification, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+private fun NotificationRow(n: YtNotification, onLongClick: () -> Unit, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(14.dp).padding(top = 20.dp), contentAlignment = Alignment.Center) {
             if (!n.read) Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF3EA6FF)))
         }

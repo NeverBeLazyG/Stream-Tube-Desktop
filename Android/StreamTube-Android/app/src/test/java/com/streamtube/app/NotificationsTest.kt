@@ -46,4 +46,18 @@ class NotificationsTest {
         assertEquals("Ugx.Abc_1", com.streamtube.app.data.innertube.commentIdOf("/watch?v=abc&lc=Ugx.Abc_1&pp=x"))
         assertEquals(null, com.streamtube.app.data.innertube.commentIdOf("/watch?v=abc"))
     }
+
+    @Test
+    fun findsTheTargetWhereverYouTubePutsIt() {
+        val raw = """
+        {"items":[{"notificationRenderer":{"notificationId":"n2","shortMessage":{"simpleText":"@a hat geantwortet"},
+          "navigationEndpoint":{"commandExecutorCommand":{"commands":[{"commandMetadata":{"webCommandMetadata":{"url":"/watch?v=xyzXYZ12345&lc=Ugw1.AbC-d_9"}},
+             "watchEndpoint":{"videoId":"xyzXYZ12345"}}]}},
+          "thumbnail":{"thumbnails":[{"url":"https://yt3.ggpht.com/a.jpg"}]}}}]}
+        """.trimIndent()
+        val n = YouTubeNotifications.parse(Json.parseToJsonElement(raw)).items.single()
+        assertEquals("xyzXYZ12345", n.videoId)
+        assertEquals("Ugw1.AbC-d_9", n.commentId)
+        assertEquals("/watch?v=xyzXYZ12345&lc=Ugw1.AbC-d_9", n.url)
+    }
 }
