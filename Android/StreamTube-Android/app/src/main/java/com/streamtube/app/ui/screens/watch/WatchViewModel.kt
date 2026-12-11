@@ -70,7 +70,7 @@ class WatchViewModel(private val c: AppContainer) : ViewModel() {
             videoId.collect { id ->
                 _votes.value = null
                 _endScreen.value = emptyList()
-                _comments.value = id?.let { CommentsController(viewModelScope, c, it) }
+                _comments.value = id?.let { CommentsController(viewModelScope, c, it, c.commentJump.value?.takeIf { j -> j.videoId == it }?.params) }
                 if (id == null) return@collect
                 val s = c.settings.current
                 if (s.rydEnabled) launch { _votes.value = runCatching { c.dislikes.votes(id) }.getOrNull() }

@@ -37,6 +37,9 @@ class AppContainer(val context: Context) {
     val engagement = com.streamtube.app.data.Engagement(this)
     val accountSync = com.streamtube.app.data.account.AccountSync(account, library)
     val updater = com.streamtube.app.data.update.AppUpdater(context, scope, settings)
+    val bell = com.streamtube.app.data.account.NotificationBell(context, account)
+    /** Set when a notification opens a video at a comment (see PlayerSheet). */
+    val commentJump = kotlinx.coroutines.flow.MutableStateFlow<com.streamtube.app.data.innertube.CommentJump?>(null)
     val ai = com.streamtube.app.data.ai.AiHelper(context, youtube, aiKeyStore(context))
 
     init {

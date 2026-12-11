@@ -146,6 +146,7 @@ fun MainTopBar(extraActions: @Composable RowScope.() -> Unit = {}) {
         AppLogo()
         Spacer(Modifier.weight(1f))
         extraActions()
+        NotificationBellButton()
         IconButton(onClick = { actions.openSearch() }) { Icon(Icons.Outlined.Search, stringResource(R.string.action_search)) }
         IconButton(onClick = { actions.openSettings() }) { Icon(Icons.Outlined.Settings, stringResource(R.string.action_settings)) }
     }

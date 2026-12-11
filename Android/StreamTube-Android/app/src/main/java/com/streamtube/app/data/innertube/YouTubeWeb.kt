@@ -180,8 +180,8 @@ object YouTubeWeb {
     }
 
     /** Where a video's comments start, and the Top / Newest sort tokens. */
-    suspend fun commentsEntry(videoId: String, auth: InnerTubeAuth? = null): CommentsEntry {
-        val r = InnerTube.call("next", auth = auth) { put("videoId", videoId) }
+    suspend fun commentsEntry(videoId: String, auth: InnerTubeAuth? = null, params: String? = null): CommentsEntry {
+        val r = InnerTube.call("next", auth = auth) { put("videoId", videoId); if (params != null) put("params", params) }
         val section = J.findAll(r["contents"], "itemSectionRenderer").firstOrNull { J.str(it["sectionIdentifier"]) == "comment-item-section" }
         val token = Items.continuationToken(J.at(section, "/contents/0/continuationItemRenderer"))
         val menu = J.arr(J.find(r["engagementPanels"], "sortFilterSubMenuRenderer")["subMenuItems"])

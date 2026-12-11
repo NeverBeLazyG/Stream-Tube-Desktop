@@ -48,7 +48,13 @@ data class RepliesUi(val items: List<WebComment> = emptyList(), val loading: Boo
  * One video's comment section, read and written the way youtube.com does it: sorting, replies,
  * posting, editing and deleting your own comments, and liking comments.
  */
-class CommentsController(private val scope: CoroutineScope, private val c: AppContainer, val videoId: String) {
+class CommentsController(
+    private val scope: CoroutineScope,
+    private val c: AppContainer,
+    val videoId: String,
+    /** From a notification: the comments start with the highlighted comment. */
+    private val highlightParams: String? = null,
+) {
     private val _state = MutableStateFlow(CommentsUi(signedIn = c.account.signedIn))
     val state: StateFlow<CommentsUi> = _state.asStateFlow()
     private val _replies = MutableStateFlow<Map<String, RepliesUi>>(emptyMap())
@@ -73,7 +79,7 @@ class CommentsController(private val scope: CoroutineScope, private val c: AppCo
         job = scope.launch {
             try {
                 val auth = c.account.commentAuth()
-                val entry = signedInOrNot(auth) { a -> YouTubeWeb.commentsEntry(videoId, a) }
+                val entry = signedInOrNot(auth) { a -> YouTubeWeb.commentsEntry(videoId, a, highlightParams) }
                 sortTop = entry.sortTop ?: sortTop
                 sortNew = entry.sortNew ?: sortNew
                 val newest = _state.value.sort == CommentSort.Newest && sortNew != null

@@ -175,6 +175,15 @@ fun PlayerSheet(
     var stats by remember { mutableStateOf(false) }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val onLink = rememberLinkHandler(manager) { sheet.panel = null }
+    // opened from a notification: show the comments (they start with the highlighted one)
+    val jump by c.commentJump.collectAsState()
+    LaunchedEffect(jump, current.id) {
+        val j = jump ?: return@LaunchedEffect
+        if (j.videoId != current.id) return@LaunchedEffect
+        kotlinx.coroutines.delay(700)
+        sheet.panel = WatchPanel.Comments
+        c.commentJump.value = null
+    }
 
     BackHandler(enabled = sheet.progress.targetValue > 0.5f) {
         when {
