@@ -37,6 +37,7 @@ class AppContainer(val context: Context) {
     val engagement = com.streamtube.app.data.Engagement(this)
     val accountSync = com.streamtube.app.data.account.AccountSync(account, library)
     val updater = com.streamtube.app.data.update.AppUpdater(context, scope, settings)
+    val ai = com.streamtube.app.data.ai.AiHelper(context, youtube, aiKeyStore(context))
 
     init {
         scope.launch {
@@ -74,6 +75,10 @@ class AppContainer(val context: Context) {
 }
 
 /** The Keystore-backed store, or memory where there is no Keystore (unit tests). */
+private fun aiKeyStore(context: Context): com.streamtube.app.data.account.SecureStore =
+    runCatching { java.security.KeyStore.getInstance("AndroidKeyStore").also { it.load(null) }; com.streamtube.app.data.account.KeystoreSecureStore(context, "ai_keys.bin", "stream_tube_ai") }
+        .getOrElse { com.streamtube.app.data.account.MemorySecureStore() }
+
 private fun secureStore(context: Context): com.streamtube.app.data.account.SecureStore =
     runCatching { java.security.KeyStore.getInstance("AndroidKeyStore").also { it.load(null) }; com.streamtube.app.data.account.KeystoreSecureStore(context) }
         .getOrElse { com.streamtube.app.data.account.MemorySecureStore() }
