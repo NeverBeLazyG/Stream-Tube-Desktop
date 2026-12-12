@@ -22,8 +22,8 @@ android {
         applicationId = "com.streamtube.app.fork"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.6.1"
+        versionCode = 17
+        versionName = "1.6.2"
         vectorDrawables { useSupportLibrary = true }
     }
 
