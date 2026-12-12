@@ -226,7 +226,9 @@ fun CommentsSection(
                         }
                         text = ""; draft = Draft.New
                     } catch (e: Exception) {
-                        actions.toast(describe(e))
+                        // Show YouTube's own reason; only real network trouble gets the generic text.
+                        val net = e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException
+                        actions.toast(if (net) describe(e) else e.message?.takeIf { it.isNotBlank() } ?: describe(e))
                     }
                     sending = false
                 }
@@ -250,6 +252,22 @@ fun CommentsSection(
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
+    }
+
+    state.vanished?.let { (msg, raw) ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        AlertDialog(
+            onDismissRequest = { ctrl.dismissVanished() },
+            title = { Text("Nicht veröffentlicht") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { ctrl.dismissVanished() }) { Text("OK") } },
+            dismissButton = {
+                TextButton(onClick = {
+                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("YouTube-Antwort", raw))
+                    actions.toast("YouTube-Antwort kopiert")
+                }) { Text("Daten kopieren") }
+            },
         )
     }
 }

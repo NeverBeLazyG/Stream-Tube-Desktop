@@ -211,12 +211,16 @@ object YouTubeWeb {
     suspend fun comments(token: String, auth: InnerTubeAuth? = null): CommentPage =
         parseComments(InnerTube.call("next", auth = auth) { put("continuation", token) })
 
+    /** YouTube's raw answer to the last comment or reply post (for the "comment vanished" check). */
+    @Volatile var lastWriteAnswer: String? = null
+
     /** Posts a comment; returns it as YouTube now shows it, when the answer includes it. */
     suspend fun postComment(auth: InnerTubeAuth, params: String, text: String): WebComment? {
         val r = InnerTube.call("comment/create_comment", auth = auth) {
             put("createCommentParams", params)
             put("commentText", text.trim())
         }
+        lastWriteAnswer = r.toString()
         checkAccepted(r, "YouTube didn't accept the comment")
         return parseComments(r).comments.firstOrNull()
     }
@@ -232,6 +236,7 @@ object YouTubeWeb {
         } catch (e: InnerTube.ApiException) {
             if (e.status == 400) return postComment(auth, params, text) else throw e
         }
+        lastWriteAnswer = r.toString()
         checkAccepted(r, "YouTube didn't accept the reply")
         return parseComments(r).comments.firstOrNull()
     }

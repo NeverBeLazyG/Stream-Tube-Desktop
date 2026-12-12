@@ -39,6 +39,8 @@ data class CommentsUi(
     val timedLoading: Boolean = false,
     /** Ids of comments this account wrote in this session (their own menu applies). */
     val mine: Set<String> = emptySet(),
+    /** Set when a posted comment is not on YouTube some seconds later: (message, raw answer). */
+    val vanished: Pair<String, String>? = null,
 )
 
 @Immutable
@@ -242,6 +244,42 @@ class CommentsController(
         val params = createParams ?: throw java.io.IOException("YouTube doesn't allow comments here with this sign-in")
         val made = YouTubeWeb.postComment(writer(), params, text) ?: placeholder(text)
         _state.update { it.copy(items = listOf(made) + it.items, mine = it.mine + made.id) }
+        verifyLater(made.id, null)
+    }
+
+    fun dismissVanished() = _state.update { it.copy(vanished = null) }
+
+    /**
+     * YouTube can answer "succeeded" and still drop a comment (spam filter, held for review).
+     * Some seconds after posting, look for it in the Newest list (or in the replies of [parent]).
+     */
+    private fun verifyLater(id: String, parent: WebComment?) {
+        if (id.startsWith("local-")) return
+        val raw = YouTubeWeb.lastWriteAnswer.orEmpty()
+        scope.launch {
+            for (wait in listOf(5_000L, 15_000L)) {
+                kotlinx.coroutines.delay(wait)
+                val found = runCatching {
+                    val auth = writer()
+                    var token = if (parent != null) parent.repliesToken else (sortNew ?: sortTop)
+                    var pages = 0
+                    var hit = false
+                    while (token != null && pages < 5 && !hit) {
+                        val page = YouTubeWeb.comments(token, auth)
+                        hit = page.comments.any { it.id == id }
+                        token = if (parent != null) page.continuation else null
+                        pages++
+                    }
+                    hit
+                }.getOrNull() ?: return@launch // offline: no verdict
+                if (found) return@launch
+            }
+            _state.update {
+                it.copy(vanished = (if (parent != null) "Deine Antwort" else "Dein Kommentar") +
+                    " ist bei YouTube nicht zu finden. YouTube hat ihn angenommen, aber nicht veröffentlicht " +
+                    "(meist der Spam-Filter oder \"zur Prüfung zurückgehalten\"). Andere sehen ihn nicht." to raw)
+            }
+        }
     }
 
     suspend fun reply(parent: WebComment, text: String) {
@@ -252,6 +290,7 @@ class CommentsController(
             m + (parent.id to cur.copy(items = cur.items + made))
         }
         _state.update { it.copy(mine = it.mine + made.id) }
+        if (parent.repliesToken != null) verifyLater(made.id, parent)
     }
 
     suspend fun edit(comment: WebComment, text: String) {
